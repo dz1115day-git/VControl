@@ -13,6 +13,8 @@ import java.util.*;
 public class MainActivity extends Activity {
     private int step; // 每次按键发送的音量键次数，Windows 上 1 次 = 2%
     private TextView status;
+    private Button muteButton;
+    private static boolean muted; // 本应用最后一次操作的结果，无法读取电脑的实际状态
     private SharedPreferences prefs;
 
     @Override protected void onCreate(Bundle b) {
@@ -44,6 +46,8 @@ public class MainActivity extends Activity {
             public void onStopTrackingTouch(SeekBar s) {}
         });
         root.addView(bar, new LinearLayout.LayoutParams(-1, -2));
+        muteButton = button(root, "", () -> mute(!muted));
+        showMute();
         button(root, "首次配对：让电脑发现手机", () -> {
             if (!allowed()) { askPermission(); return; }
             start();
@@ -59,6 +63,21 @@ public class MainActivity extends Activity {
         scroll.addView(root);
         setContentView(scroll);
         askPermission();
+    }
+
+    private void mute(boolean on) {
+        HidService service = HidService.self;
+        if (service == null || !service.connected()) {
+            Toast.makeText(this, "请先连接电脑", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        service.setMute(on);
+        muted = on;
+        showMute();
+    }
+
+    private void showMute() {
+        muteButton.setText(muted ? "🔇  取消静音音量" : "🔊  静音音量");
     }
 
     private void askPermission() {
@@ -102,7 +121,11 @@ public class MainActivity extends Activity {
     @Override public boolean onKeyDown(int code, KeyEvent e) {
         HidService service = HidService.self;
         if (!isVolume(code) || service == null || !service.connected()) return super.onKeyDown(code, e);
-        if (e.getRepeatCount() == 0) service.press(code == KeyEvent.KEYCODE_VOLUME_UP ? 1 : 2, step);
+        if (e.getRepeatCount() == 0) {
+            service.press(code == KeyEvent.KEYCODE_VOLUME_UP ? 1 : 2, step);
+            muted = false; // 调音量会让 Windows 解除静音
+            showMute();
+        }
         return true;
     }
 
@@ -125,10 +148,11 @@ public class MainActivity extends Activity {
         return v;
     }
 
-    private void button(LinearLayout root, String s, Runnable r) {
+    private Button button(LinearLayout root, String s, Runnable r) {
         Button v = new Button(this);
         v.setText(s);
         v.setOnClickListener(x -> r.run());
         root.addView(v, new LinearLayout.LayoutParams(-1, -2));
+        return v;
     }
 }

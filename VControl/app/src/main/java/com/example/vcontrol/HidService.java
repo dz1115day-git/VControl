@@ -97,8 +97,8 @@ public class HidService extends Service {
 
     private void register() {
         if (hid == null) return;
-        // HID 描述符：消费类控制，bit0 = 音量加，bit1 = 音量减
-        byte[] desc = new BigInteger("050C0901A1018501150025017501950209E909EA810295068101C0", 16).toByteArray();
+        // HID 描述符：消费类控制，bit0 = 音量加，bit1 = 音量减，bit2 = 静音切换
+        byte[] desc = new BigInteger("050C0901A1018501150025017501950309E909EA09E2810295058101C0", 16).toByteArray();
         if (!hid.registerApp(new BluetoothHidDeviceAppSdpSettings("VControl", "Volume remote", "VControl",
                 BluetoothHidDevice.SUBCLASS1_KEYBOARD, desc), null, null, getMainExecutor(), callback)) {
             show("启动失败，请重开手机蓝牙后再打开 VControl");
@@ -123,6 +123,14 @@ public class HidService extends Service {
             handler.postAtTime(() -> send(0), t + 20);
         }
         next = t;
+    }
+
+    // HID 的静音键只能来回切换。先按一次音量加、减（Windows 会因此解除静音，音量不变），
+    // 需要静音时再切换一次，这样两个按钮的结果都是确定的
+    void setMute(boolean mute) {
+        press(1, 1);
+        press(2, 1);
+        if (mute) press(4, 1);
     }
 
     private void send(int v) {
